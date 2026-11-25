@@ -14,7 +14,7 @@ ESP32 / Arduino Library for Dallas / Maxim DS18 sensors using RMT peripheral
 ## Features
 
 - ⚡ Based on ESP32 RMT peripheral implementation from [https://github.com/junkfix/esp32-ds18b20](https://github.com/junkfix/esp32-ds18b20)
-- ✅ Compatible with Arduino 2 and 3
+- ✅ Compatible with Arduino 3 and 4
 - 🌡️ Supports multiple DS18 sensor models:
   - DS18S20
   - DS1822
