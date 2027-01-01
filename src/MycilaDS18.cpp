@@ -15,6 +15,8 @@ void Mycila::DS18::begin(const int8_t pin, uint8_t maxSearchCount) {
   if (_enabled)
     return;
 
+  end();
+
   if (GPIO_IS_VALID_OUTPUT_GPIO(pin)) {
     _pin = (gpio_num_t)pin;
   } else {
@@ -24,6 +26,11 @@ void Mycila::DS18::begin(const int8_t pin, uint8_t maxSearchCount) {
   }
 
   _oneWire = new OneWire32(_pin);
+  if (!_oneWire->isInitialized()) {
+    ESP_LOGE(TAG, "Unable to initialize 1-Wire driver on pin: %" PRId8, pin);
+    end();
+    return;
+  }
 
   ESP_LOGI(TAG, "Searching for DS18 sensor on pin: %" PRId8 "...", pin);
   while (maxSearchCount-- > 0 && !_oneWire->search(&_deviceAddress, 1)) {
@@ -32,6 +39,7 @@ void Mycila::DS18::begin(const int8_t pin, uint8_t maxSearchCount) {
 
   if (!_deviceAddress) {
     ESP_LOGE(TAG, "No DS18 sensor found on pin: %" PRId8, pin);
+    end();
     return;
   }
 
@@ -49,6 +57,8 @@ void Mycila::DS18::begin(const int8_t pin, uint64_t address) {
   if (_enabled)
     return;
 
+  end();
+
   if (GPIO_IS_VALID_OUTPUT_GPIO(pin)) {
     _pin = (gpio_num_t)pin;
   } else {
@@ -65,6 +75,12 @@ void Mycila::DS18::begin(const int8_t pin, uint64_t address) {
   }
 
   _oneWire = new OneWire32(_pin);
+  if (!_oneWire->isInitialized()) {
+    ESP_LOGE(TAG, "Unable to initialize 1-Wire driver on pin: %" PRId8, pin);
+    end();
+    return;
+  }
+
   _name = getModel();
   _oneWire->request(_deviceAddress);
 
@@ -73,6 +89,16 @@ void Mycila::DS18::begin(const int8_t pin, uint64_t address) {
 }
 
 void Mycila::DS18::begin(OneWire32* oneWire, uint64_t address) {
+  if (_enabled)
+    return;
+
+  end();
+
+  if (oneWire == nullptr || !oneWire->isInitialized()) {
+    ESP_LOGE(TAG, "Invalid or uninitialized 1-Wire driver");
+    return;
+  }
+
   _deviceAddress = address;
 
   if (!_deviceAddress) {
@@ -91,21 +117,31 @@ void Mycila::DS18::begin(OneWire32* oneWire, uint64_t address) {
 }
 
 void Mycila::DS18::end() {
-  if (_enabled) {
+  bool releasedOneWire = false;
+  {
     std::lock_guard<std::mutex> lock(_mutex);
+
+    if (_enabled) {
+      ESP_LOGI(TAG, "%s 0x%llx @ pin %d disabled!", _name, _deviceAddress, _pin);
+    }
+
     _enabled = false;
     if (_ownOneWire && _oneWire) {
       delete _oneWire;
-      _oneWire = nullptr;
-      // Give some time for RMT channels to be properly released
-      vTaskDelay(pdMS_TO_TICKS(10));
+      releasedOneWire = true;
     }
+    _oneWire = nullptr;
+    _ownOneWire = true;
     _temperature = 0;
+    _lastNotifiedTemperature = 0;
     _lastTime = 0;
     _pin = GPIO_NUM_NC;
     _deviceAddress = 0;
-    ESP_LOGI(TAG, "%s 0x%llx @ pin %d disabled!", _name, _deviceAddress, _pin);
   }
+
+  // Give some time for RMT channels to be properly released.
+  if (releasedOneWire)
+    vTaskDelay(pdMS_TO_TICKS(10));
 }
 
 bool Mycila::DS18::read() {
@@ -146,12 +182,13 @@ bool Mycila::DS18::read() {
     return false;
 
   const bool firstReading = !isValid();
-  const bool changed = firstReading || std::abs(read - _temperature) > _threshold;
+  const bool changed = firstReading || std::abs(read - _lastNotifiedTemperature) > _threshold;
 
   _temperature = read;
   _lastTime = millis();
 
   if (changed) {
+    _lastNotifiedTemperature = read;
     ESP_LOGD(TAG, "%s 0x%llx @ pin %d: %f °C", _name, _deviceAddress, _pin, read);
   }
 

@@ -118,6 +118,10 @@ void toJson(const JsonObject& root) const;
 
 ## Usage Examples
 
+### Wiring a DS18B20 to an ESP32
+
+For three-wire operation, connect the sensor VDD pin to 3.3 V, GND to ESP32 GND, and DQ to the selected GPIO. Add a 4.7 kΩ pull-up resistor from DQ to 3.3 V. Some sensor modules already include this resistor. Do not pull DQ up to 5 V.
+
 ### Basic Usage
 
 ```c++

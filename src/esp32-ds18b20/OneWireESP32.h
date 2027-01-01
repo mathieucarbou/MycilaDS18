@@ -34,6 +34,7 @@ class OneWire32 {
     OneWire32(uint8_t pin);
     ~OneWire32();
     gpio_num_t pin() const { return owpin; }
+    bool isInitialized() const { return drv != 0; }
     bool reset();
     void request();
     void request(uint64_t& addr);

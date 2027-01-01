@@ -128,6 +128,7 @@ namespace Mycila {
       bool _enabled = false;
       const char* _name = "Unknown";
       float _temperature = 0;
+      float _lastNotifiedTemperature = 0;
       float _threshold = MYCILA_DS18_RELEVANT_TEMPERATURE_CHANGE;
       uint32_t _lastTime = 0;
       uint32_t _expirationDelay = 0;

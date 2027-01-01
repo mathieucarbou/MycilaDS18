@@ -155,7 +155,12 @@ OneWire32::OneWire32(uint8_t pin) {
   release_symbol.duration1 = 0;
   release_symbol.level1 = 1;
 
-  rmt_transmit(owtx, owcenc, &release_symbol, sizeof(rmt_symbol_word_t), &owtxconf);
+  if (rmt_transmit(owtx, owcenc, &release_symbol, sizeof(rmt_symbol_word_t), &owtxconf) != ESP_OK) {
+    return;
+  }
+  if (rmt_tx_wait_all_done(owtx, OW_TIMEOUT) != ESP_OK) {
+    return;
+  }
 
   drv = 1;
 }
