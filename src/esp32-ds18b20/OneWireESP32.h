@@ -21,6 +21,7 @@ class OneWire32 {
     rmt_symbol_word_t* owbuf = nullptr;
     QueueHandle_t owqueue = nullptr;
     uint8_t drv = 0;
+    bool recoverReceiver();
 
   public:
     enum Result {

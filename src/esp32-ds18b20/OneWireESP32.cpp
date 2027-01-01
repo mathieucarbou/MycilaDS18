@@ -187,6 +187,21 @@ OneWire32::~OneWire32() {
   delete[] owbuf;
 }
 
+bool OneWire32::recoverReceiver() {
+  if (!owrx || !owqueue || rmt_disable(owrx) != ESP_OK) {
+    drv = 0;
+    return false;
+  }
+
+  xQueueReset(owqueue);
+  if (rmt_enable(owrx) != ESP_OK) {
+    drv = 0;
+    return false;
+  }
+
+  return true;
+}
+
 bool OneWire32::reset() {
 
   rmt_symbol_word_t symbol_reset;
@@ -196,27 +211,37 @@ bool OneWire32::reset() {
   symbol_reset.level1 = 1;
 
   rmt_rx_done_event_data_t evt;
-  rmt_receive(owrx, owbuf, owbuflen, &owrxconf);
-  rmt_transmit(owtx, owcenc, &symbol_reset, sizeof(rmt_symbol_word_t), &owtxconf);
-  bool found = false;
-  if (xQueueReceive(owqueue, &evt, pdMS_TO_TICKS(OW_TIMEOUT)) == pdTRUE) {
-    size_t symbol_num = evt.num_symbols;
-    rmt_symbol_word_t* symbols = evt.received_symbols;
+  if (rmt_receive(owrx, owbuf, owbuflen, &owrxconf) != ESP_OK) {
+    recoverReceiver();
+    return false;
+  }
+  if (rmt_transmit(owtx, owcenc, &symbol_reset, sizeof(rmt_symbol_word_t), &owtxconf) != ESP_OK) {
+    recoverReceiver();
+    return false;
+  }
 
-    if (symbol_num > 1) {
-      if (symbols[0].level1 == 1) {
-        if (symbols[0].duration1 > OW_RESET_PRESENCE_WAIT_MIN && symbols[1].duration0 > OW_RESET_PRESENCE_MIN) {
-          found = true;
-        }
-      } else {
-        if (symbols[0].duration0 > OW_RESET_PRESENCE_WAIT_MIN && symbols[1].duration1 > OW_RESET_PRESENCE_MIN) {
-          found = true;
-        }
+  bool found = false;
+  if (xQueueReceive(owqueue, &evt, pdMS_TO_TICKS(OW_TIMEOUT)) != pdTRUE) {
+    recoverReceiver();
+    return false;
+  }
+
+  size_t symbol_num = evt.num_symbols;
+  rmt_symbol_word_t* symbols = evt.received_symbols;
+
+  if (symbol_num > 1) {
+    if (symbols[0].level1 == 1) {
+      if (symbols[0].duration1 > OW_RESET_PRESENCE_WAIT_MIN && symbols[1].duration0 > OW_RESET_PRESENCE_MIN) {
+        found = true;
+      }
+    } else {
+      if (symbols[0].duration0 > OW_RESET_PRESENCE_WAIT_MIN && symbols[1].duration1 > OW_RESET_PRESENCE_MIN) {
+        found = true;
       }
     }
-    if (rmt_tx_wait_all_done(owtx, OW_TIMEOUT) != ESP_OK) {
-      found = false;
-    }
+  }
+  if (rmt_tx_wait_all_done(owtx, OW_TIMEOUT) != ESP_OK) {
+    found = false;
   }
   return found;
 }
@@ -224,9 +249,17 @@ bool OneWire32::reset() {
 bool OneWire32::read(uint8_t& data, uint8_t len) {
 
   rmt_rx_done_event_data_t evt;
-  rmt_receive(owrx, owbuf, owbuflen, &owrxconf);
+  if (rmt_receive(owrx, owbuf, owbuflen, &owrxconf) != ESP_OK) {
+    recoverReceiver();
+    return false;
+  }
 
-  if (!write((len > 1) ? 0xff : 1, len) || xQueueReceive(owqueue, &evt, pdMS_TO_TICKS(OW_TIMEOUT)) != pdTRUE) {
+  if (!write((len > 1) ? 0xff : 1, len)) {
+    recoverReceiver();
+    return false;
+  }
+  if (xQueueReceive(owqueue, &evt, pdMS_TO_TICKS(OW_TIMEOUT)) != pdTRUE) {
+    recoverReceiver();
     return false;
   }
 
