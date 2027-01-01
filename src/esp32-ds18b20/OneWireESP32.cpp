@@ -6,6 +6,12 @@ https://github.com/junkfix/esp32-ds18b20
 
 #include <esp_idf_version.h>
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  #include "driver/gpio.h"
+#endif
+
+#define DS18_DS18S20 0x10
+
 #define OW_RESET_PULSE             500
 #define OW_RESET_WAIT              200
 #define OW_RESET_PRESENCE_WAIT_MIN 15
@@ -76,7 +82,7 @@ OneWire32::OneWire32(uint8_t pin) {
     return;
   }
 
-  rmt_rx_channel_config_t rxconf;
+  rmt_rx_channel_config_t rxconf{};
   rxconf.gpio_num = owpin;
   rxconf.clk_src = RMT_CLK_SRC_DEFAULT;
   rxconf.resolution_hz = 1000000;
@@ -95,13 +101,14 @@ OneWire32::OneWire32(uint8_t pin) {
     return;
   }
 
-  rmt_tx_channel_config_t txconf;
+  rmt_tx_channel_config_t txconf{};
   txconf.gpio_num = owpin;
   txconf.clk_src = RMT_CLK_SRC_DEFAULT;
   txconf.resolution_hz = 1000000;
   txconf.mem_block_symbols = DS18_MAX_BLOCKS;
   txconf.trans_queue_depth = 4;
   txconf.intr_priority = 0;
+  txconf.flags.init_level = 1;
   txconf.flags.invert_out = 0;
   txconf.flags.with_dma = 0;
 #if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(6, 0, 0)
@@ -115,6 +122,12 @@ OneWire32::OneWire32(uint8_t pin) {
   if (rmt_new_tx_channel(&txconf, &owtx) != ESP_OK) {
     return;
   }
+
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  if (gpio_od_enable(owpin) != ESP_OK) {
+    return;
+  }
+#endif
 
   owqueue = xQueueCreate(1, sizeof(rmt_rx_done_event_data_t));
   if (owqueue == NULL) {
@@ -319,8 +332,14 @@ OneWire32::Result OneWire32::getTemp(uint64_t& addr, float& temp) {
   if (data[8] != crc) {
     return Result::CRC;
   }
-  int16_t t = (data[1] << 8) | data[0];
-  temp = ((float)t / 16.0);
+
+  const int16_t raw = static_cast<int16_t>((static_cast<uint16_t>(data[1]) << 8) | data[0]);
+  if ((addr & 0xFF) == DS18_DS18S20) {
+    temp = static_cast<float>(raw) / 2.0f;
+  } else {
+    temp = static_cast<float>(raw) / 16.0f;
+  }
+
   return Result::OK;
 }
 
