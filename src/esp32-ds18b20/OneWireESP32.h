@@ -13,13 +13,13 @@ https://github.com/junkfix/esp32-ds18b20
 
 class OneWire32 {
   private:
-    gpio_num_t owpin;
-    rmt_channel_handle_t owtx;
-    rmt_channel_handle_t owrx;
-    rmt_encoder_handle_t owcenc;
-    rmt_encoder_handle_t owbenc;
-    rmt_symbol_word_t* owbuf;
-    QueueHandle_t owqueue;
+    gpio_num_t owpin = GPIO_NUM_NC;
+    rmt_channel_handle_t owtx = nullptr;
+    rmt_channel_handle_t owrx = nullptr;
+    rmt_encoder_handle_t owcenc = nullptr;
+    rmt_encoder_handle_t owbenc = nullptr;
+    rmt_symbol_word_t* owbuf = nullptr;
+    QueueHandle_t owqueue = nullptr;
     uint8_t drv = 0;
 
   public:
