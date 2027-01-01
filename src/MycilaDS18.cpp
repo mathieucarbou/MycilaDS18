@@ -11,7 +11,7 @@
                                                (((1ULL << (gpio_num)) & SOC_GPIO_VALID_OUTPUT_GPIO_MASK) != 0))
 #endif
 
-void Mycila::DS18::begin(const int8_t pin, uint8_t maxSearchCount) {
+void Mycila::DS18::begin(const int8_t pin, uint8_t maxSearchAttempts) {
   if (_enabled)
     return;
 
@@ -33,8 +33,13 @@ void Mycila::DS18::begin(const int8_t pin, uint8_t maxSearchCount) {
   }
 
   ESP_LOGI(TAG, "Searching for DS18 sensor on pin: %" PRId8 "...", pin);
-  while (maxSearchCount-- > 0 && !_oneWire->search(&_deviceAddress, 1)) {
-    vTaskDelay(portTICK_PERIOD_MS);
+  for (uint8_t attempt = 0; attempt < maxSearchAttempts; ++attempt) {
+    if (_oneWire->search(&_deviceAddress, 1)) {
+      break;
+    }
+    if (attempt + 1 < maxSearchAttempts) {
+      vTaskDelay(pdMS_TO_TICKS(50));
+    }
   }
 
   if (!_deviceAddress) {
@@ -45,7 +50,7 @@ void Mycila::DS18::begin(const int8_t pin, uint8_t maxSearchCount) {
 
   _name = getModel();
 
-  ESP_LOGI(TAG, "Found %s sensor at address 0x%llx on pin: %" PRId8 " (remaining search count: %d)", _name, _deviceAddress, _pin, maxSearchCount);
+  ESP_LOGI(TAG, "Found %s sensor at address 0x%llx on pin: %" PRId8, _name, _deviceAddress, _pin);
 
   _oneWire->request(_deviceAddress);
 

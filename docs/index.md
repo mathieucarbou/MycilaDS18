@@ -53,8 +53,8 @@ Install from the Arduino Library Manager or download from [GitHub releases](http
 ### Initialization
 
 ```c++
-// Auto-search for first device on pin
-void begin(const int8_t pin, uint8_t maxSearchCount = 10);
+// Auto-search for first device on pin (up to 3 attempts, 50 ms between failures)
+void begin(const int8_t pin, uint8_t maxSearchAttempts = 3);
 
 // Use specific device address on pin
 void begin(const int8_t pin, uint64_t address);

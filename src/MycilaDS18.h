@@ -52,7 +52,7 @@ namespace Mycila {
 
       void listen(DS18ChangeCallback callback) { _callback = std::move(callback); }
 
-      void begin(const int8_t pin, uint8_t maxSearchCount = 10);
+      void begin(const int8_t pin, uint8_t maxSearchAttempts = 3);
       void begin(const int8_t pin, uint64_t address);
       void begin(OneWire32* oneWire, uint64_t address);
       void end();
