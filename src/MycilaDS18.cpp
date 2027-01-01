@@ -145,13 +145,13 @@ bool Mycila::DS18::read() {
   if (std::isnan(read))
     return false;
 
-  // read is valid, record the time
+  const bool firstReading = !isValid();
+  const bool changed = firstReading || std::abs(read - _temperature) > _threshold;
+
+  _temperature = read;
   _lastTime = millis();
 
-  const bool changed = std::abs(read - _temperature) > _threshold || !isValid();
-
   if (changed) {
-    _temperature = read;
     ESP_LOGD(TAG, "%s 0x%llx @ pin %d: %f °C", _name, _deviceAddress, _pin, read);
   }
 
